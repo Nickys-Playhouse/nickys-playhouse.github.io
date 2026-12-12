@@ -51,6 +51,7 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
 </nav>
 <button id="start" aria-label="Tap to start" hidden><span>🚌 Tap</span></button>
 <div id="load">🚌</div>
+<script src="lib/scenery-models.js"></script>
 <script type="module">
 import * as T from './lib/three-bundle.js';
 const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -85,61 +86,79 @@ const pieces={};function grab(root,key){return root.children.find(c=>c.name===ke
 function place(key,x,z,h,ry,mov=true){const src=pieces[key];if(!src)return null;const o=src.clone(true);o.traverse(m=>{if(m.isMesh){m.castShadow=true;m.receiveShadow=true;}});
   o.position.set(0,0,0);o.rotation.set(0,ry||0,0);o.scale.setScalar(1);const b=new T.Box3().setFromObject(o),sz=b.getSize(new T.Vector3());const k=h/sz.y;o.scale.setScalar(k);const b2=new T.Box3().setFromObject(o);o.position.set(x,-b2.min.y,z);scene.add(o);if(mov)movers.push(o);return o;}
 let bus=null,body=null;const wheels=[],people=[],stopArm=[],heads=[];let lightMats=[],paintMat=null,beamMat=null;
+/* Red Car's Blender-made scenery (houses, round trees, pines, bushes, mailboxes, bus stop, benches, lamps), same look as Nicky's car game */
+const SM=window.SCENERY_MODELS||{},lin=new Float32Array(256);for(let i=0;i<256;i++){const c=i/255;lin[i]=c<=0.04045?c/12.92:Math.pow((c+0.055)/1.055,2.4);}
+const b64u=t=>{const s=atob(t),u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);return u;};
+const sceneryMat=new T.MeshStandardMaterial({vertexColors:true,roughness:0.85,metalness:0});
+const glassyMat=new T.MeshStandardMaterial({vertexColors:true,roughness:0.15,metalness:0.1,emissive:0x2a3a55,emissiveIntensity:0.2});
+function smodel(name,tint={},mat=sceneryMat){const D=SM[name];if(!D)return null;const[q,parts]=D;const pos=[],col=[];
+  for(const[role,p,c]of parts){if(role==='snow')continue;const P=new Int16Array(b64u(p).buffer),cb=b64u(c);const t=role?(tint[role]||new T.Color(1,1,1)):null;
+    for(let i=0;i<P.length;i++)pos.push(P[i]*q);for(let i=0;i<cb.length;i+=3){let r=lin[cb[i]],g=lin[cb[i+1]],bb=lin[cb[i+2]];if(t){r*=t.r;g*=t.g;bb*=t.b;}col.push(r,g,bb);}}
+  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('color',new T.Float32BufferAttribute(col,3));g.computeVertexNormals();
+  const m=new T.Mesh(g,mat);m.castShadow=true;m.receiveShadow=true;return m;}
+const TC=(h,k=1)=>new T.Color(h).multiplyScalar(k);
+const GREENS=['#4f9e47','#5fae4f','#3f8f45','#6cbd5e','#58a94a'],PINES=['#2f7d4a','#3a8a52','#2a6e44'];
+const HOUSE=['#f6d6a8','#bfe0f2','#f7c6cf','#cfe8c4','#fff1b8','#e2d3f5','#ffd9b8'],ROOF=['#b5523f','#5c6b7a','#7b4b3a','#3f5d73','#8a5a7a'],DOORS=['#8b5a3c','#c0392b','#2e6f8e','#3c8d5a'];
+function put(name,x,z,ry=0,sc=1,tint,mat){const m=smodel(name,tint,mat);if(!m)return null;m.position.set(x,0,z);m.rotation.y=ry;m.scale.setScalar(sc);scene.add(m);movers.push(m);return m;}
 async function buildWorld(){
-  const [busG,townG]=await Promise.all([load('models/bus.glb'),load('models/town.glb')]);
-  for(const c of townG.scene.children){const k=c.name.replace(/(\.|_)?00\d$/,'').replace(/001$/,'');pieces[k]=pieces[k]||c;}
-  /* the town: Kenney suburban houses behind the far sidewalk, trees, bushes, flowers and street lamps, all sliding past */
-  const houses=['building-type-a','building-type-b','building-type-c','building-type-d','building-type-e','building-type-f','building-type-g','building-type-h','building-type-i','building-type-j','building-type-k','building-type-l'];
-  for(let i=0;i<12;i++)place(houses[i],-SPAN/2+i*8+1,12+(i%2)*1.5,4.2+(i%3)*0.4,Math.PI);
-  const trees=['tree_oak','tree_default','tree_detailed','tree_fat'];
-  for(let i=0;i<16;i++)place(trees[i%4],-SPAN/2+i*6+3.5,6.2+(i%3)*0.4,4.2+(i%4)*0.5,Math.random()*6);
-  for(let i=0;i<10;i++)place(trees[(i+2)%4],-SPAN/2+i*9.6+2,18+(i%2)*3,6+(i%3),Math.random()*6);
-  for(let i=0;i<24;i++)place(['plant_bush','plant_bushLarge','plant_bushDetailed'][i%3],-SPAN/2+i*4+1.3,5.2,0.8+(i%3)*0.25,Math.random()*6);
-  for(let i=0;i<30;i++)place(['flower_redA','flower_yellowA','flower_purpleA'][i%3],-SPAN/2+i*3.2+0.6,4.9+(i%2)*0.3,0.45,Math.random()*6);
-  for(let i=0;i<8;i++)place('light-square',-SPAN/2+i*12+5,4.4,4.6,-Math.PI/2);
+  const [busG,petG]=await Promise.all([load('models/bus.glb'),load('models/pets.glb')]);
+  for(const c of petG.scene.children){const k=c.name.replace(/(\.|_)?00\d$/,'').replace(/001$/,'');pieces[k]=pieces[k]||c;}
+  /* far side of the road: a row of houses with mailboxes, round trees and bushes between them, lamps and a bus stop on the sidewalk */
+  const SC=0.82;
+  for(let i=0;i<8;i++){const x=-SPAN/2+i*12+4,two=i%3===0;put(two?'house2':'house1',x,14,-Math.PI/2,SC,{wall:TC(HOUSE[i%HOUSE.length]),roof:TC(ROOF[(i*3)%ROOF.length]),shutter:TC(DOORS[i%DOORS.length],0.9)});
+    put('mailbox',x-2.2,6.0,Math.PI,SC,{mbox:TC(['#2e6fd0','#d23a3a','#3c8d5a'][i%3])});
+    const rn=['round_a','round_b','round_c'][i%3];put(rn,x+6,9.5+(i%2),i*1.7,SC*(0.9+(i%3)*0.08),{can:TC(GREENS[i%5]),can2:TC(GREENS[i%5],1.15)});
+    put('bush',x+3.4,7.2,i,SC*1.1,{can:TC(GREENS[(i+2)%5]),can2:TC(GREENS[(i+2)%5],1.15)});put('bush',x-4.0,7.4,i*2,SC,{can:TC(GREENS[(i+1)%5]),can2:TC(GREENS[(i+1)%5],1.15)});}
+  for(let i=0;i<8;i++)put('kk_light',-SPAN/2+i*12+10,4.9,Math.PI,1.0);
+  put('busstop',-SPAN/2+30,5.6,Math.PI,SC);put('bench',-SPAN/2+66,5.4,Math.PI,SC);put('hydrant',-SPAN/2+50,5.1,0,SC);
+  for(let i=0;i<12;i++){const p=i%2?'pine_a':'pine_b',c=PINES[i%3];put(p,-SPAN/2+i*8+2,24+(i%3)*2,i,SC*1.2,{pine:TC(c),pine2:TC(c,1.12)});}
+  /* near side: a low hedge of bushes only, so nothing blocks the bus */
+  for(let i=0;i<12;i++)put('bush',-SPAN/2+i*8+1,-6.2,i,SC*0.8,{can:TC(GREENS[i%5]),can2:TC(GREENS[i%5],1.15)});
   /* the school bus (Sketchfab, CC BY: Jay0123): wheels split so they turn, stop arm on its hinge */
   bus=new T.Group();scene.add(bus);body=new T.Group();bus.add(body);const bm=busG.scene;body.add(bm);
   const bb=new T.Box3().setFromObject(bm),k=6.4/bb.getSize(new T.Vector3()).x;bm.scale.setScalar(k);const bb2=new T.Box3().setFromObject(bm),c=bb2.getCenter(new T.Vector3());bm.position.set(-c.x,-bb2.min.y,-c.z);
   bm.traverse(m=>{if(!m.isMesh)return;m.castShadow=true;const mats=Array.isArray(m.material)?m.material:[m.material];for(const mt of mats){const n=mt.name||'';
       if(/carpaint/.test(n)){mt.color.setRGB(1,0.62,0.02);mt.roughness=0.25;mt.metalness=0.1;paintMat=mt;}
-      if(/glass/.test(n)&&!/black/.test(n)){mt.transparent=true;mt.opacity=0.32;mt.depthWrite=false;mt.color.setHex(0x9fd8ff);}
+      if(/glass/.test(n)&&!/black/.test(n)){mt.transparent=true;mt.opacity=0.3;mt.depthWrite=false;mt.color.setHex(0x9fd8ff);}
       if(/whitelight|orangelight2/.test(n)||/headlights/.test(m.name)){lightMats.push(mt);mt.emissive=new T.Color(0xfff1b0);mt.emissiveIntensity=0.25;}}});
-  bm.traverse(o=>{if(/^wheel_/.test(o.name))wheels.push(o);if(/^stop_/.test(o.name))stopArm.push(o);if(o.name==='headlights')heads.push(o);});
-  /* the passengers: Kenney cube pets riding in the windows */
-  const pets=['animal-bunny','animal-panda','animal-cat','animal-chick','animal-dog'];
-  for(let i=0;i<5;i++){const p=place(pets[i],0,0,0.62,0,false);if(!p)continue;scene.remove(p);p.rotation.y=Math.PI;const g=new T.Group();g.add(p);g.position.set(-2.55+i*0.92,1.32,-0.78);body.add(g);people.push({g,v:0,y:1.32});}
-  /* simple wiper arms on the windshield */
-  const front=new T.Box3().setFromObject(bm);const fx=front.max.x-0.15;
-  for(const z of[-0.55,0.45]){const pv=new T.Group();pv.position.set(fx,1.75,z);const arm=new T.Mesh(new T.BoxGeometry(0.04,0.75,0.05),P(0x222228));arm.position.y=0.37;pv.add(arm);pv.rotation.x=-1.35;body.add(pv);wipers.push(pv);}
+  bm.traverse(o=>{if(/^wheel_/.test(o.name))wheels.push(o);if(/^stop_/.test(o.name))stopArm.push(o);});
+  bus.updateMatrixWorld(true);
+  /* find the real windshield and window line with rays, so added parts sit on the glass, not in the air */
+  const rc=new T.Raycaster(),hitX=(y,z)=>{rc.set(new T.Vector3(10,y,z),new T.Vector3(-1,0,0));const h=rc.intersectObject(bm,true)[0];return h?h.point.x:3.0;};
+  const winX=Math.min(hitX(2.05,-0.4),hitX(2.05,0.4)),hoodY=1.55;
+  rc.set(new T.Vector3(0,2.0,-10),new T.Vector3(0,0,1));const sideHit=rc.intersectObject(bm,true)[0];const sideZ=sideHit?sideHit.point.z:-1.3;
+  /* the passengers: Kenney cube pets sitting in the seats, each with its own real recorded sound */
+  const pets=[['animal-dog','dog'],['animal-chick','chick'],['animal-pig','pig'],['animal-bunny','pop'],['animal-cat','pop']];
+  for(let i=0;i<5;i++){const p=place(pets[i][0],0,0,0.78,0,false);if(!p)continue;scene.remove(p);p.rotation.y=Math.PI;const g=new T.Group();g.add(p);const y=1.3;g.position.set(-2.45+i*0.95,y,sideZ+0.55);body.add(g);people.push({g,v:0,y,snd:pets[i][1],t:0});}
+  /* wiper arms lying on the windshield glass */
+  for(const z of[-0.55,0.45]){const pv=new T.Group();pv.position.set(winX+0.03,hoodY+0.1,z);const arm=new T.Mesh(new T.BoxGeometry(0.025,0.62,0.035),P(0x1b1c20,{roughness:0.5}));arm.position.y=0.31;pv.add(arm);pv.rotation.x=-1.35;body.add(pv);wipers.push(pv);}
+  window.__winX=winX;
   beamMat=new T.SpriteMaterial({map:softTex,color:0xfff1b0,transparent:true,opacity:0,depthWrite:false,blending:T.AdditiveBlending});
-  for(const z of[-0.95,0.95]){const s=new T.Sprite(beamMat);s.scale.setScalar(2.2);s.position.set(fx+0.5,1.05,z);body.add(s);}
+  const fx=bb2.max.x-c.x;for(const z of[-0.95,0.95]){const s=new T.Sprite(beamMat);s.scale.setScalar(2.2);s.position.set(fx+0.4,1.05,z);body.add(s);}
   /* generous hit areas for each part */
-  const hb=(part,geo,pos,parent)=>{const m=new T.Mesh(geo,new T.MeshBasicMaterial({visible:false}));m.position.copy(pos);m.userData.part=part;(parent||body).add(m);hits.push(m);};
-  for(const w of wheels){const p=w.getWorldPosition(new T.Vector3());hb('wheels',new T.SphereGeometry(0.85,10,8),body.worldToLocal(p));}
-  hb('wipers',new T.BoxGeometry(0.8,1.1,2.4),new T.Vector3(fx,2.2,0));hb('horn',new T.BoxGeometry(0.9,0.9,2.0),new T.Vector3(fx,1.0,0));
-  hb('lights',new T.SphereGeometry(0.45,10,8),new T.Vector3(fx,1.05,-0.95));hb('lights',new T.SphereGeometry(0.45,10,8),new T.Vector3(fx,1.05,0.95));
+  const hb=(part,geo,pos,extra)=>{const m=new T.Mesh(geo,new T.MeshBasicMaterial({visible:false}));m.position.copy(pos);m.userData.part=part;Object.assign(m.userData,extra||{});body.add(m);hits.push(m);};
+  for(const w of wheels){const p=w.getWorldPosition(new T.Vector3());hb('wheels',new T.SphereGeometry(0.8,10,8),body.worldToLocal(p));}
+  hb('wipers',new T.BoxGeometry(0.8,0.9,2.2),new T.Vector3(winX,2.1,0));hb('horn',new T.BoxGeometry(1.2,0.9,2.0),new T.Vector3(fx-0.4,1.0,0));
+  hb('lights',new T.SphereGeometry(0.4,10,8),new T.Vector3(fx,1.0,-0.95));hb('lights',new T.SphereGeometry(0.4,10,8),new T.Vector3(fx,1.0,0.95));
   if(stopArm.length){const p=stopArm[0].getWorldPosition(new T.Vector3());hb('door',new T.SphereGeometry(0.7,10,8),body.worldToLocal(p).add(new T.Vector3(0.3,0,-0.2)));}
-  hb('people',new T.BoxGeometry(5.4,1.1,0.6),new T.Vector3(-0.3,1.9,-1.3));hb('body',new T.BoxGeometry(6.6,3.2,2.8),new T.Vector3(0,1.6,0));
-  const sh=new T.Mesh(new T.CircleGeometry(1,32),new T.MeshBasicMaterial({color:0x000000,transparent:true,opacity:0.18,depthWrite:false}));sh.rotation.x=-Math.PI/2;sh.scale.set(3.6,1.5,1);sh.position.y=0.03;bus.add(sh);
+  people.forEach((p,i)=>hb('people',new T.BoxGeometry(0.9,0.9,0.8),new T.Vector3(p.g.position.x,1.95,sideZ),{pet:i}));
+  hb('body',new T.BoxGeometry(6.6,3.2,2.8),new T.Vector3(0,1.6,0));
 }
 const wipers=[],hits=[];
 /* ================= sound: xylophone notes, soft horn, swish, door, boing (all rendered once) ================= */
 let ac=null,master=null,soundOn=true;const BUF={};
 try{soundOn=localStorage.getItem('busSound')!=='off';}catch(e){}
 const mf=m=>440*Math.pow(2,(m-69)/12);
-function buf(dur,fn){const sr=ac.sampleRate,n=Math.floor(sr*dur),b=ac.createBuffer(1,n,sr),d=b.getChannelData(0);fn(d,sr,n);let pk=0;for(let i=0;i<n;i++)pk=Math.max(pk,Math.abs(d[i]));const g=0.89/(pk||1);for(let i=0;i<n;i++)d[i]*=g;const f=Math.floor(sr*0.03);for(let i=0;i<f;i++)d[n-1-i]*=i/f;return b;}
-function tone(freq,dur,parts){return buf(dur,(d,sr,n)=>{for(const[mul,amp,dec]of parts){const w=2*Math.PI*freq*mul/sr;for(let i=0;i<n;i++){const t=i/sr;d[i]+=amp*Math.sin(w*i)*Math.exp(-t*dec)*Math.min(1,t/0.006);}}});}
-function audio(){if(!ac){try{ac=new(window.AudioContext||window.webkitAudioContext)();master=ac.createGain();master.gain.value=soundOn?0.6:0;const lp=ac.createBiquadFilter();lp.type='lowpass';lp.frequency.value=6000;master.connect(lp);lp.connect(ac.destination);
+/* real recorded sounds only: xylophone and piano notes (FluidR3 soundfont, CC BY 3.0), a coach-bus horn, a motor, water drips,
+   dog, chick and pig sounds and soft toy pops from Jacob's Game Assets library (Sonniss GDC bundles) */
+const NOTE={72:'x_C5',74:'x_D5',76:'x_E5',77:'x_F5',79:'x_G5',81:'x_A5',83:'x_B5',84:'x_C6',86:'x_D6',88:'x_E6',89:'x_F6',91:'x_G6',93:'x_A6'};
+let SND=null;import('./lib/sounds.js').then(m=>{SND=m.default;if(ac)decodeAll();});
+function decodeAll(){if(!SND||decodeAll.done)return;decodeAll.done=1;for(const[k,v]of Object.entries(SND)){const u=b64u(v);ac.decodeAudioData(u.buffer,b=>{BUF[k]=b;},()=>{});}}
+function audio(){if(!ac){try{ac=new(window.AudioContext||window.webkitAudioContext)();master=ac.createGain();master.gain.value=soundOn?0.7:0;master.connect(ac.destination);
     try{navigator.audioSession&&(navigator.audioSession.type='playback');}catch(e){}
-    for(let m=74;m<=93;m++)BUF[m]=tone(mf(m),1.2,[[1,1,4.2],[3.98,0.35,14],[9.1,0.12,30],[2,0.2,7]]);
-    BUF.horn=buf(0.42,(d,sr,n)=>{for(let i=0;i<n;i++){const t=i/sr,e=Math.min(1,t/0.02)*Math.min(1,(0.42-t)/0.08);let v=0;for(const f of[622,740])for(let h=1;h<=4;h++)v+=Math.sin(2*Math.PI*f*h*t)/(h*h);d[i]=v*e;}});
-    BUF.swish=buf(0.5,(d,sr,n)=>{let a=0,b=0;for(let i=0;i<n;i++){const t=i/sr,x=Math.random()*2-1;a+=0.08*(x-a);b+=0.3*(a-b);const e=Math.sin(Math.PI*t/0.5);d[i]=(a-b)*e*e;}});
-    BUF.door=buf(0.5,(d,sr,n)=>{let a=0;for(let i=0;i<n;i++){const t=i/sr,x=Math.random()*2-1;a+=0.05*(x-a);d[i]=a*Math.exp(-t*7)*0.8+Math.sin(2*Math.PI*660*t)*Math.exp(-Math.max(0,t-0.32)*30)*(t>0.32?0.6:0);}});
-    BUF.boing=buf(0.5,(d,sr,n)=>{let ph=0;for(let i=0;i<n;i++){const t=i/sr,f=620+380*Math.sin(t*14)*Math.exp(-t*4);ph+=2*Math.PI*f/sr;d[i]=Math.sin(ph)*Math.exp(-t*5)*Math.min(1,t/0.005);}});
-    BUF.blink=tone(mf(96),0.6,[[1,1,6],[2,0.3,10]]);BUF.roll=tone(mf(86),0.5,[[1,1,9],[1.5,0.5,9]]);
-    const s=ac.createBuffer(1,1,ac.sampleRate),src=ac.createBufferSource();src.buffer=s;src.connect(ac.destination);src.start(0);}catch(e){ac=null;}}
+    const s=ac.createBuffer(1,1,ac.sampleRate),src=ac.createBufferSource();src.buffer=s;src.connect(ac.destination);src.start(0);decodeAll();}catch(e){ac=null;}}
   if(ac&&ac.state==='suspended')ac.resume().catch(()=>{});}
-function play(k,vol,when){if(!ac||!BUF[k])return;const s=ac.createBufferSource(),g=ac.createGain();s.buffer=BUF[k];g.gain.value=vol??0.5;s.connect(g);g.connect(master);s.start(when||0);}
+function play(k,vol,when){if(typeof k==='number')k=NOTE[k];if(!ac||!BUF[k])return;const s=ac.createBufferSource(),g=ac.createGain();s.buffer=BUF[k];g.gain.value=vol??0.5;s.connect(g);g.connect(master);s.start(when||0);}
 const sndBtn=document.getElementById('snd');
 function showSound(){sndBtn.classList.toggle('off',!soundOn);document.getElementById('wave').style.display=soundOn?'':'none';sndBtn.setAttribute('aria-label',soundOn?'Sound on':'Quiet');if(master)master.gain.value=soundOn?0.6:0;}
 sndBtn.addEventListener('click',e=>{e.stopPropagation();audio();soundOn=!soundOn;try{localStorage.setItem('busSound',soundOn?'on':'off')}catch(_){}showSound();});showSound();
@@ -162,24 +181,25 @@ const TUNE=[[79,1],[84,1],[84,.5],[84,.5],[84,1],[88,1],[91,1],[88,1],[84,2],[86
 const ACT_ON={wheels:new Set([1,2,3,4,8,16,17,18,19,23]),wipers:new Set([4,6,8,10,11,13,14,20,22,26]),horn:new Set([5,6,7,9,10,11,12,13,14,21,22,23]),door:new Set([5,8,12,14,21,26]),people:new Set([6,8,10,11,13,14,20,22,24,26]),lights:new Set([5,6,7,9,10,11,21,22,23])};
 let tuneI=0;
 const state={spin:0,wipe:0,wipeT:0,squash:0,lights:0,lightsT:0};
-function act(part){const bp=bus.position;
-  if(part==='wheels'){state.spin=Math.min(state.spin+6,14);play('roll',0.25);for(const w of wheels)burst(w.getWorldPosition(new T.Vector3()).add(new T.Vector3(0,-0.3,0.2)),0xffb020,3);}
-  else if(part==='wipers'){state.wipeT=1.2;play('swish',0.35);rain();}
-  else if(part==='horn'){play('horn',0.38);state.squash=1;burst(body.localToWorld(new T.Vector3(3.6,1.3,0)),0xff6b7d,6);}
-  else if(part==='door'){stopTarget=stopTarget?0:1;play('door',0.35);if(stopArm[0])burst(stopArm[0].getWorldPosition(new T.Vector3()).add(new T.Vector3(0,0,-0.6)),0xff3b3b,6);}
-  else if(part==='people'){for(const p of people)p.v=2.6+Math.random()*0.6;play('boing',0.3);}
+function act(part,pet){const bp=bus.position;
+  if(part==='wheels'){state.spin=Math.min(state.spin+4,8);for(const w of wheels)burst(w.getWorldPosition(new T.Vector3()).add(new T.Vector3(0,-0.3,0.2)),0xffb020,3);}
+  else if(part==='wipers'){state.wipeT=1.6;play('drip',0.35);rain();}
+  else if(part==='horn'){play('horn',0.32);state.squash=1;burst(body.localToWorld(new T.Vector3(3.6,1.3,0)),0xff6b7d,6);}
+  else if(part==='door'){stopTarget=stopTarget?0:1;play('stoparm',0.35);if(stopArm[0])burst(stopArm[0].getWorldPosition(new T.Vector3()).add(new T.Vector3(0,0,-0.6)),0xff3b3b,6);}
+  else if(part==='people'){const list=pet==null?people:[people[pet]];list.forEach((p,i)=>setTimeout(()=>{p.v=1.15;p.t=0;play(p.snd,p.snd==='pop'?0.35:0.3);},i*140));}
   else if(part==='lights'){state.lights=1;state.lightsT=0.9;play('blink',0.3);burst(body.localToWorld(new T.Vector3(3.7,1.05,-0.95)),0xffe27a,8);}
 }
-function tapPart(part,wp){audio();idle=0;const [m]=TUNE[tuneI];play(m,0.5);note(wp.clone().add(new T.Vector3(0,0.8,0.6)));tuneI=(tuneI+1)%TUNE.length;act(part);flash(part);}
+function tapPart(part,wp,pet){audio();idle=0;const [m]=TUNE[tuneI];play(m,0.5);note(wp.clone().add(new T.Vector3(0,0.8,0.6)));tuneI=(tuneI+1)%TUNE.length;act(part,pet);flash(part);}
 let verse=null;const vBtns=[...document.querySelectorAll('.vb')];
 function flash(part){for(const b of vBtns)b.classList.toggle('on',b.dataset.v===part);clearTimeout(flash.t);flash.t=setTimeout(()=>vBtns.forEach(b=>b.classList.remove('on')),400);}
 function playVerse(part){audio();idle=0;const beat=0.42;let at=0;verse={part,t:-0.15,notes:TUNE.map(([m,b],i)=>{const n={m,at,i};at+=b*beat;return n;}),end:at,i:0};for(const b of vBtns)b.classList.toggle('on',b.dataset.v===part);}
-function verseTick(dt){if(!verse)return;verse.t+=dt;while(verse.i<verse.notes.length&&verse.notes[verse.i].at<=verse.t){const n=verse.notes[verse.i++];play(n.m,0.5);if(n.i%2===0)note(bus.position.clone().add(new T.Vector3((Math.random()-.5)*3,3.1,1)));if(ACT_ON[verse.part].has(n.i))act(verse.part);}
+const CHORD={0:['p_C3','p_E3','p_G3'],5:['p_C3','p_E3','p_G3'],9:['p_G2','p_B3','p_D4'],12:['p_C3','p_E3','p_G3'],15:['p_C3','p_E3','p_G3'],20:['p_C3','p_E3','p_G3'],24:['p_G2','p_B3','p_D4'],26:['p_C3','p_E3','p_G3']};
+function verseTick(dt){if(!verse)return;verse.t+=dt;while(verse.i<verse.notes.length&&verse.notes[verse.i].at<=verse.t){const n=verse.notes[verse.i++];play(n.m,0.45);if(CHORD[n.i])CHORD[n.i].forEach((c,j)=>play(c,0.22,ac?ac.currentTime+j*0.02:0));if(n.i%2===0)note(bus.position.clone().add(new T.Vector3((Math.random()-.5)*3,3.1,1)));if(ACT_ON[verse.part].has(n.i))act(verse.part);}
   if(verse.t>verse.end+0.4){verse=null;vBtns.forEach(b=>b.classList.remove('on'));}}
 vBtns.forEach(b=>b.addEventListener('click',e=>{e.stopPropagation();playVerse(b.dataset.v);}));
 const ray=new T.Raycaster(),ptr=new T.Vector2();let W=0,H=0;
 function tapAt(x,y){audio();ptr.set(x/W*2-1,-(y/H)*2+1);ray.setFromCamera(ptr,cam);const h=ray.intersectObjects(hits,false);
-  if(h.length){const part=h.find(k=>k.object.userData.part!=='body')?.object.userData.part||'horn';if(verse)verse=null;tapPart(part,h[0].point);return;}
+  if(h.length){const hh=h.find(k=>k.object.userData.part!=='body');const part=hh?.object.userData.part||'horn';if(verse)verse=null;tapPart(part,h[0].point,hh?.object.userData.pet);return;}
   play('blink',0.15);burst(ray.ray.at(14,new T.Vector3()),0xffffff,6);}
 gl.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse')tapAt(e.clientX,e.clientY);});
 gl.addEventListener('pointerup',e=>{if(e.pointerType!=='mouse')tapAt(e.clientX,e.clientY);});
@@ -190,7 +210,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden&&ac)ac.susp
 /* ================= layout: bus big in the middle, both ways ================= */
 function layout(){W=innerWidth;H=innerHeight;const pr=Math.min(devicePixelRatio||1,W*H>900000?1.5:2);R.setPixelRatio(pr);R.setSize(W,H,false);composer.setPixelRatio(pr);composer.setSize(W,H);
   ui.width=Math.round(W*pr);ui.height=Math.round(H*pr);u2.setTransform(pr,0,0,pr,0,0);cam.aspect=W/H;const port=H>W;
-  cam.fov=port?54:34;if(port){cam.position.set(6.2,2.3,-9.6);cam.lookAt(0.3,2.0,0);}else{cam.position.set(8.4,3.3,-10.2);cam.lookAt(0.4,1.55,0);}cam.updateProjectionMatrix();}
+  cam.fov=port?54:34;if(port){cam.position.set(5.4,2.4,-10.8);cam.lookAt(0.1,2.0,0);}else{cam.position.set(8.4,3.3,-10.2);cam.lookAt(0.4,1.55,0);}cam.updateProjectionMatrix();}
 addEventListener('resize',layout);
 
 /* ================= loop ================= */
@@ -204,11 +224,11 @@ function frame(now){const dt=Math.min(0.05,(now-last)/1000);last=now;clock+=dt;c
   /* bus: gentle bounce, wheel spin, squash for the horn */
   state.spin=Math.max(0,state.spin-dt*5);const wr=(speed+state.spin)/0.5;for(const w of wheels)w.rotation.x+=WSIGN*wr*dt;
   state.squash=Math.max(0,state.squash-dt*3);const sq=Math.sin(state.squash*Math.PI)*0.06;
-  body.position.y=Math.abs(Math.sin(t*5))*0.04+(RM?0:Math.sin(t*1.3)*0.02);body.scale.set(1+sq,1-sq,1+sq*0.5);body.rotation.z=Math.sin(t*2.6)*0.008;
+  body.scale.set(1+sq*0.4,1-sq*0.4,1);
   /* wipers sweep while active, park otherwise */
   state.wipeT=Math.max(0,state.wipeT-dt);if(state.wipeT>0)state.wipe+=dt*7;const ang=state.wipeT>0?0.25+0.95*(0.5-0.5*Math.cos(state.wipe)):Math.max(0.25,wipers[0].rotation.x-dt*3);for(const w of wipers)w.rotation.x=ang;
   /* stop sign arm swings out and back in */stopOpen+=(stopTarget-stopOpen)*Math.min(1,dt*5);for(const a of stopArm)a.rotation.y=(a.userData.ry??(a.userData.ry=a.rotation.y))-stopOpen*Math.PI/2;
-  /* people bounce */for(const p of people){p.v-=9*dt;p.g.position.y+=p.v*dt;if(p.g.position.y<p.y){p.g.position.y=p.y;p.v=p.v<-1?-p.v*0.35:0;}}
+  /* passengers hop gently in their seats (at most a hand high) and wiggle */for(const p of people){p.t+=dt;p.v-=9*dt;p.g.position.y=Math.min(p.y+0.12,p.g.position.y+p.v*dt);if(p.g.position.y<=p.y){p.g.position.y=p.y;p.v=0;}const w=p.t<0.8?Math.sin(p.t*18)*0.18*(1-p.t/0.8):0;p.g.rotation.z=w;p.g.rotation.y=RM?0:Math.sin(clock*0.7+p.y*9+p.g.position.x)*0.15;}
   /* lights: one soft blink at a time, never fast */
   state.lightsT=Math.max(0,state.lightsT-dt);const L=state.lightsT>0?Math.sin(state.lightsT/0.9*Math.PI):0;for(const m of lightMats)m.emissiveIntensity=0.25+L*4;if(beamMat)beamMat.opacity=L*0.75;
   verseTick(dt);fxTick(dt);
