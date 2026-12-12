@@ -5,3 +5,7 @@ Apps made for Nicky. Open https://nickys-playhouse.github.io/ on his iPad and ad
 Credits: Baloo 2 font (SIL Open Font License 1.1).
 
 Credits: voice clips made with CellCog. Music-box sounds and 3D graphics made in code with three.js (MIT licence, moon-and-stars/lib/THREE-LICENSE.txt). Twinkle Twinkle Little Star is a traditional public-domain song.
+
+## Credits
+
+- Wheels on the Bus: school bus model "School Bus" by Jay0123 on Sketchfab, CC BY 4.0 (https://sketchfab.com/3d-models/school-bus-9fd02ae207d340d08f00d28cf233982c), modified. Town and animal passengers by Kenney (kenney.nl), CC0. Full list in wheels-on-the-bus/CREDITS.md.
