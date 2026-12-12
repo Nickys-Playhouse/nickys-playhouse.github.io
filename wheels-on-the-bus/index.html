@@ -63,8 +63,8 @@ R.toneMapping=T.ACESFilmicToneMapping;R.toneMappingExposure=0.8;R.outputColorSpa
 const scene=new T.Scene();scene.fog=new T.Fog(0xbfe4ff,40,95);
 const cam=new T.PerspectiveCamera(36,1,0.1,200);
 const pm=new T.PMREMGenerator(R);scene.environment=pm.fromScene(new T.RoomEnvironment(),0.04).texture;
-scene.add(new T.HemisphereLight(0xcfe9ff,0x5aa04a,0.55));
-const sun=new T.DirectionalLight(0xfff0d0,1.35);sun.position.set(-6,12,8);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);Object.assign(sun.shadow.camera,{left:-8,right:8,top:6,bottom:-6,near:1,far:40});sun.shadow.radius=4;scene.add(sun);
+scene.add(new T.HemisphereLight(0xd8ecff,0x9a8f78,0.6));
+const sun=new T.DirectionalLight(0xfff0d0,1.35);sun.position.set(-7,12,-9);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);Object.assign(sun.shadow.camera,{left:-8,right:8,top:6,bottom:-6,near:1,far:40});sun.shadow.radius=4;scene.add(sun);
 const composer=new T.EffectComposer(R);composer.addPass(new T.RenderPass(scene,cam));
 composer.addPass(new T.UnrealBloomPass(new T.Vector2(256,256),0.1,0.3,0.99));composer.addPass(new T.OutputPass());
 function canvasTex(w,h,draw){const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h);const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;return t;}
@@ -115,10 +115,10 @@ async function buildWorld(){
   /* near side: a low hedge of bushes only, so nothing blocks the bus */
   for(let i=0;i<12;i++)put('bush',-SPAN/2+i*8+1,-6.2,i,SC*0.8,{can:TC(GREENS[i%5]),can2:TC(GREENS[i%5],1.15)});
   /* the school bus (Sketchfab, CC BY: Jay0123): wheels split so they turn, stop arm on its hinge */
-  bus=new T.Group();scene.add(bus);body=new T.Group();bus.add(body);const bm=busG.scene;body.add(bm);
+  bus=new T.Group();scene.add(bus);body=new T.Group();bus.add(body);const bm=busG.scene;body.add(bm);{const bb=new T.Box3().setFromObject(bm);const sz=bb.getSize(new T.Vector3()),c=bb.getCenter(new T.Vector3());const cs=new T.Mesh(new T.PlaneGeometry(sz.x*1.08,sz.z*1.5),new T.MeshBasicMaterial({map:softTex,color:0x1a2030,transparent:true,opacity:0.42,depthWrite:false}));cs.rotation.x=-Math.PI/2;cs.position.set(c.x,0.03,c.z);cs.renderOrder=-1;bus.add(cs);}
   const bb=new T.Box3().setFromObject(bm),k=6.4/bb.getSize(new T.Vector3()).x;bm.scale.setScalar(k);const bb2=new T.Box3().setFromObject(bm),c=bb2.getCenter(new T.Vector3());bm.position.set(-c.x,-bb2.min.y,-c.z);
   bm.traverse(m=>{if(!m.isMesh)return;m.castShadow=true;const mats=Array.isArray(m.material)?m.material:[m.material];for(const mt of mats){const n=mt.name||'';
-      if(/carpaint/.test(n)){mt.color.setRGB(1,0.74,0.06);mt.roughness=0.45;mt.metalness=0;mt.envMapIntensity=0.35;paintMat=mt;}else mt.envMapIntensity=Math.min(mt.envMapIntensity??1,0.5);
+      if(/carpaint/.test(n)){mt.color.setRGB(1,0.6,0.03);mt.roughness=0.45;mt.metalness=0;mt.envMapIntensity=0.35;paintMat=mt;}else mt.envMapIntensity=Math.min(mt.envMapIntensity??1,0.5);
       if(/glass/.test(n)&&!/black/.test(n)){mt.transparent=true;mt.opacity=0.18;mt.depthWrite=false;mt.color.setHex(0x6f9fc0);mt.envMapIntensity=0.15;mt.roughness=Math.max(mt.roughness??0,0.25);}
       if(/whitelight|orangelight2/.test(n)||/headlights/.test(m.name)){lightMats.push(mt);mt.emissive=new T.Color(0xfff1b0);mt.emissiveIntensity=0.25;}}});
   bm.traverse(o=>{if(/^wheel_/.test(o.name))wheels.push(o);if(/^stop_/.test(o.name))stopArm.push(o);});
