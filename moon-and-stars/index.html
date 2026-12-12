@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Moon and Stars</title>
+<meta name="claude:search" content="A calm night-sky toy for young kids. Tap the ten stars to light them up one by one; each plays a soft music-box note and is counted out loud, and when all ten shine the smiling moon sings Twinkle Twinkle Little Star while the stars glow along. No losing, no timers, gentle sounds.">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Moon and Stars">
+<meta name="theme-color" content="#141c4d">
+<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.json">
+<style>
+@font-face{font-family:"Baloo 2";font-weight:800;font-display:swap;src:url(fonts/baloo-2-latin-800-normal.woff2) format("woff2")}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:#141c4d;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+.btn{position:fixed;z-index:2;width:clamp(48px,8vmin,64px);height:clamp(48px,8vmin,64px);border-radius:50%;border:0;background:rgba(255,255,255,.16);color:#fff6c4;display:flex;align-items:center;justify-content:center;padding:0;backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}
+.btn svg{width:55%;height:55%}
+.btn:focus-visible{outline:4px solid #ffd84d}
+#snd{top:max(14px,env(safe-area-inset-top));right:max(14px,env(safe-area-inset-right))}
+#home{top:max(14px,env(safe-area-inset-top));left:max(14px,env(safe-area-inset-left));text-decoration:none}
+#snd.off{opacity:.55}
+#start{position:fixed;inset:0;z-index:3;display:flex;align-items:center;justify-content:center;background:rgba(10,14,40,.35);border:0;color:#fff;font:800 clamp(28px,7vmin,56px) "Baloo 2",system-ui,sans-serif;width:100%}
+#start span{background:#ffd84d;color:#2a2470;padding:.25em 1.1em;border-radius:999px;box-shadow:0 8px 0 #c9a52a,0 0 40px rgba(255,216,77,.5)}
+#start[hidden]{display:none}
+</style>
+</head>
+<body>
+<canvas id="cv" aria-label="Night sky with ten stars and a smiling moon. Tap the stars to light them and count."></canvas>
+<a class="btn" id="home" href="../" aria-label="Back to Nicky's Playhouse"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11.5L12 4l9 7.5V20a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1z" fill="currentColor"/></svg></a>
+<button class="btn" id="snd" aria-label="Sound on"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path id="wave" d="M16.5 8.5a5 5 0 010 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button>
+<button id="start" aria-label="Tap to start"><span>⭐ Tap</span></button>
+<script>
+{
+const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
+const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
+let W=0,H=0,DPR=1;
+function size(){DPR=Math.min(2,devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=Math.round(W*DPR);cv.height=Math.round(H*DPR);ctx.setTransform(DPR,0,0,DPR,0,0);layout();bakeSky();}
+addEventListener('resize',size);
+
+/* ---------- name (for "Yay Nicky!"): set once with ?name=, kept on this device ---------- */
+let NAME='';try{const q=new URLSearchParams(location.search).get('name');if(q)localStorage.setItem('playName',q);NAME=(localStorage.getItem('playName')||'Nicky').slice(0,16);}catch(e){NAME='Nicky';}
+
+/* ---------- sound: music-box notes rendered once into buffers, played through Web Audio ---------- */
+let ac=null,master=null,soundOn=true;const BUF={};
+try{soundOn=localStorage.getItem('moonSound')!=='off';}catch(e){}
+const mf=m=>440*Math.pow(2,(m-69)/12);
+function render(freq,dur,parts){const sr=ac.sampleRate,n=Math.floor(sr*dur),b=ac.createBuffer(1,n,sr),d=b.getChannelData(0);
+  for(const[mul,amp,dec]of parts){const w=2*Math.PI*freq*mul/sr;for(let i=0;i<n;i++){const t=i/sr;d[i]+=amp*Math.sin(w*i)*Math.exp(-t*dec)*Math.min(1,t/0.012);}}
+  let pk=0;for(let i=0;i<n;i++)pk=Math.max(pk,Math.abs(d[i]));const g=0.89/(pk||1);for(let i=0;i<n;i++)d[i]*=g;
+  const f=Math.floor(sr*0.05);for(let i=0;i<f;i++)d[n-1-i]*=i/f;return b;}
+function audio(){if(!ac){try{ac=new(window.AudioContext||window.webkitAudioContext)();master=ac.createGain();master.gain.value=soundOn?0.55:0;const lp=ac.createBiquadFilter();lp.type='lowpass';lp.frequency.value=5200;master.connect(lp);lp.connect(ac.destination);
+    try{navigator.audioSession&&(navigator.audioSession.type='playback');}catch(e){}
+    for(const m of[72,74,76,77,79,81,83,84,86,88,91,93,96])BUF[m]=render(mf(m),1.6,[[1,1,2.6],[2,0.32,4.5],[3,0.1,7],[4.2,0.05,9]]);
+    BUF.spark=render(mf(100),0.5,[[1,0.6,9],[1.5,0.4,12]]);
+    BUF.yay=render(mf(84),1.4,[[1,0.7,2.2],[1.26,0.5,2.2],[1.5,0.45,2.2],[2,0.25,4]]);
+    const s=ac.createBuffer(1,1,ac.sampleRate),src=ac.createBufferSource();src.buffer=s;src.connect(ac.destination);src.start(0);}catch(e){ac=null;}}
+  if(ac&&ac.state==='suspended')ac.resume().catch(()=>{});}
+function play(k,vol,when){if(!ac||!BUF[k])return;const s=ac.createBufferSource(),g=ac.createGain();s.buffer=BUF[k];g.gain.value=vol??0.5;s.connect(g);g.connect(master);s.start(when||0);}
+function say(t){if(!soundOn||!window.speechSynthesis)return;try{const u=new SpeechSynthesisUtterance(t);u.rate=0.8;u.pitch=1.15;u.volume=0.9;const V=speechSynthesis.getVoices(),v=V.find(v=>/Samantha|Karen|Moira|Tessa/.test(v.name))||V.find(v=>/^en[-_](CA|US)/i.test(v.lang))||V.find(v=>/^en/i.test(v.lang));if(v)u.voice=v;speechSynthesis.cancel();speechSynthesis.speak(u);}catch(e){}}
+const sndBtn=document.getElementById('snd');
+function showSound(){sndBtn.classList.toggle('off',!soundOn);document.getElementById('wave').style.display=soundOn?'':'none';sndBtn.setAttribute('aria-label',soundOn?'Sound on':'Quiet');if(master)master.gain.value=soundOn?0.55:0;if(!soundOn&&window.speechSynthesis)speechSynthesis.cancel();}
+sndBtn.addEventListener('click',e=>{e.stopPropagation();audio();soundOn=!soundOn;try{localStorage.setItem('moonSound',soundOn?'on':'off')}catch(_){}showSound();});showSound();
+
+/* ---------- the sky ---------- */
+const STAR_NOTES=[72,74,76,79,81,84,86,88,91,93];/* each star has its own note, rising like a scale */
+const STAR_COL=['#ff8a8a','#ffb057','#ffe066','#7be495','#62d0ff','#7d9bff','#b892ff','#ff9fd8','#5fe3d2','#ffd24d'];
+const stars=[];/* {x,y,r,on,t,num,tw} positions are fractions of the screen */
+const SPOTS=[[.10,.62],[.19,.40],[.29,.58],[.37,.30],[.47,.50],[.57,.24],[.64,.46],[.74,.30],[.83,.52],[.91,.34]];
+let moon={x:0,y:0,r:0,smile:0,sing:0,bob:0};
+let lit=0,song=null,songIdx=-1,cheer=0,idleT=0,nextAuto=0,watch=false;
+function layout(){const port=H>W,spots=[];
+  if(port){for(let i=0;i<10;i++)spots.push([i%2?0.72:0.28,0.3+0.066*i]);}
+  else{for(let i=0;i<10;i++)spots.push([0.07+i*0.096,0.6+0.17*Math.sin(i*0.95+0.4)]);}
+  const r=Math.min(W,H)*(port?0.062:0.058);
+  for(let i=0;i<10;i++){const s=stars[i]||(stars[i]={on:0,t:0,num:i+1,tw:Math.random()*6,pop:0});s.x=spots[i][0]*W;s.y=spots[i][1]*H;s.r=r;}
+  moon.r=Math.min(W,H)*(port?0.13:0.15);moon.x=W*0.5;moon.y=port?H*0.15:H*0.2;}
+let skyImg=null;const dust=[];
+function bakeSky(){const c=document.createElement('canvas');c.width=cv.width;c.height=cv.height;const g=c.getContext('2d');g.setTransform(DPR,0,0,DPR,0,0);
+  const gr=g.createLinearGradient(0,0,0,H);gr.addColorStop(0,'#0f1640');gr.addColorStop(.6,'#23246b');gr.addColorStop(1,'#3d2f82');g.fillStyle=gr;g.fillRect(0,0,W,H);
+  /* soft hills at the bottom */g.fillStyle='#1d2a5a';g.beginPath();g.moveTo(0,H);g.bezierCurveTo(W*.2,H*.86,W*.38,H*.92,W*.55,H*.9);g.bezierCurveTo(W*.75,H*.87,W*.9,H*.93,W,H*.9);g.lineTo(W,H);g.fill();
+  g.fillStyle='#16224d';g.beginPath();g.moveTo(0,H*.95);g.bezierCurveTo(W*.3,H*.9,W*.6,H*.99,W,H*.94);g.lineTo(W,H);g.lineTo(0,H);g.fill();
+  skyImg=c;dust.length=0;for(let i=0;i<70;i++)dust.push({x:Math.random()*W,y:Math.random()*H*0.85,r:0.6+Math.random()*1.6,p:Math.random()*6});}
+
+function starPath(x,y,r,rot){ctx.beginPath();for(let i=0;i<10;i++){const a=rot-Math.PI/2+i*Math.PI/5,rr=i%2?r*0.48:r;ctx.lineTo(x+Math.cos(a)*rr,y+Math.sin(a)*rr);}ctx.closePath();}
+function roundStar(x,y,r){/* chubby, rounded star like a toy */ctx.save();ctx.lineJoin='round';ctx.lineWidth=r*0.28;starPath(x,y,r*0.86,0);ctx.stroke();ctx.fill();ctx.restore();}
+function drawStar(s,t){const k=s.on?Math.min(1,s.t/0.35):0,pop=s.pop>0?Math.sin(Math.min(1,s.pop/0.5)*Math.PI)*0.25:0,tw=s.on?(RM?0:Math.sin(t*1.6+s.tw)*0.05):0,sing=s.glow||0;
+  const r=s.r*(1+pop+tw+sing*0.15),col=STAR_COL[s.num-1];
+  if(s.on){const g=ctx.createRadialGradient(s.x,s.y,0,s.x,s.y,r*2.6);g.addColorStop(0,col+'cc');g.addColorStop(1,col+'00');ctx.globalAlpha=0.55*k+0.4*sing;ctx.fillStyle=g;ctx.beginPath();ctx.arc(s.x,s.y,r*2.6,0,7);ctx.fill();ctx.globalAlpha=1;}
+  ctx.fillStyle=s.on?col:'rgba(255,255,255,.14)';ctx.strokeStyle=s.on?col:'rgba(255,255,255,.14)';roundStar(s.x,s.y,r);
+  if(s.on){ctx.fillStyle='rgba(255,255,255,.45)';ctx.beginPath();ctx.ellipse(s.x-r*0.22,s.y-r*0.3,r*0.2,r*0.13,-0.5,0,7);ctx.fill();
+    /* little face */ctx.fillStyle='#2a2150';const ey=s.y-r*0.02,ex=r*0.2;ctx.beginPath();ctx.arc(s.x-ex,ey,r*0.08,0,7);ctx.arc(s.x+ex,ey,r*0.08,0,7);ctx.fill();
+    ctx.strokeStyle='#2a2150';ctx.lineWidth=r*0.06;ctx.lineCap='round';ctx.beginPath();ctx.arc(s.x,s.y+r*0.1,r*0.16,0.15*Math.PI,0.85*Math.PI);ctx.stroke();
+    ctx.font=`800 ${Math.round(r*0.62)}px "Baloo 2",system-ui,sans-serif`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineJoin='round';ctx.lineWidth=r*0.14;ctx.strokeStyle='#fff';const ny=s.y+r*1.45;ctx.strokeText(s.num,s.x,ny);ctx.fillStyle=col;ctx.fillText(s.num,s.x,ny);}
+  else{ctx.fillStyle='rgba(255,255,255,.35)';ctx.beginPath();ctx.arc(s.x,s.y,r*0.12,0,7);ctx.fill();}}
+function drawMoon(t){const{x,y,r}=moon,b=RM?0:Math.sin(t*0.9)*r*0.04+moon.bob,sing=moon.sing;
+  const g=ctx.createRadialGradient(x,y+b,r*0.6,x,y+b,r*2.1);g.addColorStop(0,'rgba(255,232,140,.35)');g.addColorStop(1,'rgba(255,232,140,0)');ctx.fillStyle=g;ctx.beginPath();ctx.arc(x,y+b,r*2.1,0,7);ctx.fill();
+  ctx.save();ctx.translate(x,y+b);ctx.rotate(RM?0:Math.sin(t*0.7)*0.05);
+  /* a round, glossy moon with a crescent shine */
+  const mg=ctx.createRadialGradient(-r*0.35,-r*0.35,r*0.1,0,0,r);mg.addColorStop(0,'#fff8d2');mg.addColorStop(.7,'#ffe27a');mg.addColorStop(1,'#f5c63e');ctx.fillStyle=mg;ctx.beginPath();ctx.arc(0,0,r,0,7);ctx.fill();
+  ctx.fillStyle='rgba(230,180,60,.35)';for(const[cx,cy,cr]of[[.42,-.3,.13],[.5,.28,.09],[-.55,.38,.08]]){ctx.beginPath();ctx.arc(cx*r,cy*r,cr*r,0,7);ctx.fill();}
+  ctx.fillStyle='rgba(255,255,255,.5)';ctx.beginPath();ctx.ellipse(-r*0.4,-r*0.45,r*0.25,r*0.14,-0.6,0,7);ctx.fill();
+  /* face: big sparkly eyes, rosy cheeks, smile that opens while singing */
+  const blink=(!RM&&((t*0.33)%4)<0.12)?0.15:1;
+  for(const sx of[-1,1]){ctx.fillStyle='#2a2150';ctx.beginPath();ctx.ellipse(sx*r*0.32,-r*0.08,r*0.13,r*0.17*blink,0,0,7);ctx.fill();
+    if(blink>0.5){ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(sx*r*0.32-r*0.04,-r*0.15,r*0.05,0,7);ctx.fill();ctx.beginPath();ctx.arc(sx*r*0.32+r*0.04,-r*0.02,r*0.025,0,7);ctx.fill();}
+    ctx.fillStyle='rgba(255,120,140,.45)';ctx.beginPath();ctx.ellipse(sx*r*0.55,r*0.2,r*0.12,r*0.08,0,0,7);ctx.fill();}
+  const open=Math.max(sing,moon.smile*0.4);ctx.fillStyle='#7a2140';ctx.beginPath();ctx.ellipse(0,r*0.28,r*0.2,r*(0.06+0.16*open),0,0,Math.PI);ctx.fill();
+  ctx.strokeStyle='#2a2150';ctx.lineWidth=r*0.05;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(-r*0.21,r*0.28);ctx.lineTo(r*0.21,r*0.28);ctx.stroke();
+  ctx.restore();}
+
+/* ---------- floating things: sparkles, music notes, the big number ---------- */
+const fx=[];
+function sparkle(x,y,col,n){if(RM)n=Math.min(n,4);for(let i=0;i<n;i++){const a=Math.random()*7,v=40+Math.random()*90;fx.push({k:'sp',x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v-30,c:Math.random()<.5?'#fff':col,t:0,life:0.9+Math.random()*0.5,r:3+Math.random()*4});}}
+function noteFx(x,y,col){fx.push({k:'nt',x,y,c:col,t:0,life:1.8,ch:Math.random()<.5?'♪':'♫',ph:Math.random()*6});}
+let big=null;
+function drawFx(dt){for(const p of fx){p.t+=dt;const q=p.t/p.life,a=Math.max(0,1-q);
+    if(p.k==='sp'){p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=20*dt;ctx.globalAlpha=a;ctx.fillStyle=p.c;starPath(p.x,p.y,p.r,p.t*2);ctx.fill();}
+    else{const y=p.y-p.t*H*0.12,x=p.x+Math.sin(p.t*3+p.ph)*12;ctx.globalAlpha=Math.min(1,a*1.6);ctx.font=`800 ${Math.round(Math.min(W,H)*0.06)}px "Baloo 2",system-ui,sans-serif`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle=p.c;ctx.fillText(p.ch,x,y);}}
+  ctx.globalAlpha=1;for(let i=fx.length-1;i>=0;i--)if(fx[i].t>=fx[i].life)fx.splice(i,1);
+  if(big){big.t+=dt;const q=big.t,L=1.5;if(q>L)big=null;else{const e=q<0.3?1-Math.pow(1-q/0.3,3):1,f=q>L-0.4?(L-q)/0.4:1,fs=Math.min(H*0.3,W*0.22);
+    ctx.save();ctx.globalAlpha=Math.max(0,f);ctx.translate(H>W?W/2:moon.x+moon.r*2.4,H>W?H*0.62:moon.y);ctx.scale(RM?1:0.6+0.4*e,RM?1:0.6+0.4*e);ctx.font=`800 ${fs}px "Baloo 2",system-ui,sans-serif`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineJoin='round';ctx.lineWidth=fs*0.12;ctx.strokeStyle='#fff';ctx.strokeText(big.txt,0,0);ctx.fillStyle=big.col;ctx.fillText(big.txt,0,0);ctx.restore();}}
+  if(cheer>0){cheer-=dt;const fs=Math.min(W*0.1,H*0.12);ctx.save();ctx.globalAlpha=Math.min(1,cheer*1.5);ctx.font=`800 ${fs}px "Baloo 2",system-ui,sans-serif`;ctx.textAlign='center';ctx.textBaseline='middle';const txt='Yay '+NAME+'!',bw=ctx.measureText(txt).width+fs;ctx.fillStyle='rgba(255,255,255,.92)';const y=H*0.86;ctx.beginPath();ctx.roundRect(W/2-bw/2,y-fs*0.75,bw,fs*1.5,fs*0.75);ctx.fill();ctx.fillStyle='#6a3fd0';ctx.fillText(txt,W/2,y+fs*0.05);ctx.restore();}}
+
+/* ---------- what a tap does ---------- */
+const NUMW=['one','two','three','four','five','six','seven','eight','nine','ten'];
+function lightStar(s,auto){if(s.on){/* tapping a lit star again: it sings its note again (repeat taps welcome) */s.pop=0.001;play(STAR_NOTES[s.num-1],0.5);sparkle(s.x,s.y,STAR_COL[s.num-1],5);noteFx(s.x,s.y-s.r,STAR_COL[s.num-1]);return;}
+  /* the next star always gets the next number, so counting goes 1, 2, 3 in order whichever star is tapped */
+  lit++;s.num=lit;s.on=1;s.t=0;s.pop=0.001;play(STAR_NOTES[lit-1],0.55);sparkle(s.x,s.y,STAR_COL[lit-1],10);noteFx(s.x,s.y-s.r,STAR_COL[lit-1]);
+  big={txt:String(lit),col:STAR_COL[lit-1],t:0};say(NUMW[lit-1]+'!');moon.smile=1;
+  if(lit===10)setTimeout(startSong,1300);}
+/* Twinkle Twinkle Little Star (traditional, public domain): [note, beats] */
+const TW=[[72,1],[72,1],[79,1],[79,1],[81,1],[81,1],[79,2],[77,1],[77,1],[76,1],[76,1],[74,1],[74,1],[72,2],[79,1],[79,1],[77,1],[77,1],[76,1],[76,1],[74,2],[79,1],[79,1],[77,1],[77,1],[76,1],[76,1],[74,2],[72,1],[72,1],[79,1],[79,1],[81,1],[81,1],[79,2],[77,1],[77,1],[76,1],[76,1],[74,1],[74,1],[72,2]];
+function startSong(){if(song)return;say('Yay '+NAME+'! Ten stars!');cheer=2.6;play('yay',0.5);for(const s of stars)sparkle(s.x,s.y,STAR_COL[s.num-1],6);
+  const beat=0.55;let at=0;song={t:-2.2,notes:TW.map(([m,b])=>{const n={m,at};at+=b*beat;return n;}),end:at,i:0};}
+function songTick(dt){if(!song)return;song.t+=dt;moon.sing=0;
+  while(song.i<song.notes.length&&song.notes[song.i].at<=song.t){const n=song.notes[song.i++];play(n.m,0.5);const s=stars[(song.i*3)%10];s.glow=1;noteFx(moon.x+(Math.random()-.5)*moon.r,moon.y-moon.r*0.6,STAR_COL[s.num-1]);}
+  const last=song.notes[song.i-1];if(last&&song.t-last.at<0.35)moon.sing=1-(song.t-last.at)/0.35;
+  if(song.t>song.end+1.6){song=null;/* the stars gently go to sleep, one by one, so it can start again */stars.forEach((s,i)=>setTimeout(()=>{s.on=0;s.glow=0;},i*180));setTimeout(()=>{lit=0;},1900);}}
+
+function tapAt(x,y){audio();idleT=0;watch=false;
+  let best=null,bd=1e9;for(const s of stars){const d=Math.hypot(s.x-x,s.y-y);if(d<s.r*1.9&&d<bd){bd=d;best=s;}}
+  if(song)return sparkle(x,y,'#ffe27a',4);
+  if(best)return lightStar(best);
+  if(Math.hypot(moon.x-x,moon.y-y)<moon.r*1.2){/* tap the moon: it sings the start of the song */moon.bob=-moon.r*0.08;const beat=0.5;let at=0;for(const[m,b]of TW.slice(0,7)){const t0=ac?ac.currentTime+0.02+at:0;play(m,0.45,t0);at+=b*beat;}moon.sing=1;sparkle(moon.x,moon.y,'#ffe27a',8);return;}
+  play('spark',0.3);sparkle(x,y,'#bfe3ff',6);}
+cv.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse'){tapAt(e.clientX,e.clientY);}});
+cv.addEventListener('pointerup',e=>{if(e.pointerType!=='mouse')tapAt(e.clientX,e.clientY);});
+document.addEventListener('touchend',()=>audio(),{passive:true});
+const startBtn=document.getElementById('start');startBtn.addEventListener('click',()=>{audio();startBtn.hidden=true;say('Hi '+NAME+'! Tap the stars.');});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&window.speechSynthesis)speechSynthesis.cancel();});
+
+/* ---------- loop ---------- */
+let last=performance.now(),clock=0;
+function frame(now){const dt=Math.min(0.05,(now-last)/1000);last=now;clock+=dt;
+  if(skyImg)ctx.drawImage(skyImg,0,0,W,H);
+  for(const d of dust){ctx.globalAlpha=0.35+0.35*(RM?0.5:Math.sin(clock*0.8+d.p)*0.5+0.5);ctx.fillStyle='#fff6d6';ctx.beginPath();ctx.arc(d.x,d.y,d.r,0,7);ctx.fill();}ctx.globalAlpha=1;
+  moon.smile=Math.max(0,moon.smile-dt*0.8);moon.bob*=Math.pow(0.02,dt);if(!song)moon.sing=Math.max(0,moon.sing-dt*1.2);
+  drawMoon(clock);
+  for(const s of stars){if(s.on)s.t+=dt;if(s.pop>0){s.pop+=dt;if(s.pop>0.5)s.pop=0;}if(s.glow>0)s.glow=Math.max(0,s.glow-dt*1.4);drawStar(s,clock);}
+  songTick(dt);drawFx(dt);
+  /* watching is fine too: after a quiet while, the stars light themselves slowly, one at a time */
+  if(startBtn.hidden&&!song){idleT+=dt;if(idleT>9){if(!watch){watch=true;nextAuto=0;}nextAuto-=dt;if(nextAuto<=0){const off=stars.filter(s=>!s.on);if(off.length){lightStar(off[Math.floor(Math.random()*off.length)],true);}nextAuto=2.6;}}}
+  requestAnimationFrame(frame);}
+size();requestAnimationFrame(frame);
+window.__moon={get lit(){return lit},get song(){return !!song},tap:tapAt,stars};
+}
+</script>
+</body>
+</html>
