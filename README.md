@@ -3,3 +3,5 @@
 Apps made for Nicky. Open https://nickys-playhouse.github.io/ on his iPad and add it to the Home Screen.
 
 Credits: Baloo 2 font (SIL Open Font License 1.1).
+
+Credits: voice clips made with CellCog. Music-box sounds and 3D graphics made in code with three.js (MIT licence, moon-and-stars/lib/THREE-LICENSE.txt). Twinkle Twinkle Little Star is a traditional public-domain song.
