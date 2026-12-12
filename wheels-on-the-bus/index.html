@@ -59,14 +59,14 @@ const gl=document.getElementById('gl'),ui=document.getElementById('ui'),u2=ui.ge
 
 /* ================= renderer and look stack: warm sunny day, soft glow ================= */
 const R=new T.WebGLRenderer({canvas:gl,antialias:true,powerPreference:'high-performance'});
-R.toneMapping=T.ACESFilmicToneMapping;R.toneMappingExposure=0.92;R.outputColorSpace=T.SRGBColorSpace;R.shadowMap.enabled=true;R.shadowMap.type=T.PCFSoftShadowMap;
+R.toneMapping=T.ACESFilmicToneMapping;R.toneMappingExposure=0.8;R.outputColorSpace=T.SRGBColorSpace;R.shadowMap.enabled=true;R.shadowMap.type=T.PCFSoftShadowMap;
 const scene=new T.Scene();scene.fog=new T.Fog(0xbfe4ff,40,95);
 const cam=new T.PerspectiveCamera(36,1,0.1,200);
 const pm=new T.PMREMGenerator(R);scene.environment=pm.fromScene(new T.RoomEnvironment(),0.04).texture;
-scene.add(new T.HemisphereLight(0xcfe9ff,0x5aa04a,0.6));
-const sun=new T.DirectionalLight(0xfff0d0,1.9);sun.position.set(-6,12,8);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);Object.assign(sun.shadow.camera,{left:-8,right:8,top:6,bottom:-6,near:1,far:40});sun.shadow.radius=4;scene.add(sun);
+scene.add(new T.HemisphereLight(0xcfe9ff,0x5aa04a,0.55));
+const sun=new T.DirectionalLight(0xfff0d0,1.35);sun.position.set(-6,12,8);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);Object.assign(sun.shadow.camera,{left:-8,right:8,top:6,bottom:-6,near:1,far:40});sun.shadow.radius=4;scene.add(sun);
 const composer=new T.EffectComposer(R);composer.addPass(new T.RenderPass(scene,cam));
-composer.addPass(new T.UnrealBloomPass(new T.Vector2(256,256),0.25,0.4,0.97));composer.addPass(new T.OutputPass());
+composer.addPass(new T.UnrealBloomPass(new T.Vector2(256,256),0.1,0.3,0.99));composer.addPass(new T.OutputPass());
 function canvasTex(w,h,draw){const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h);const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;return t;}
 scene.background=canvasTex(16,512,(g,w,h)=>{const gr=g.createLinearGradient(0,0,0,h);gr.addColorStop(0,'#4fb0ff');gr.addColorStop(.6,'#a6dcff');gr.addColorStop(1,'#fff1c9');g.fillStyle=gr;g.fillRect(0,0,w,h);});
 const softTex=canvasTex(128,128,(g,w)=>{const r=g.createRadialGradient(w/2,w/2,0,w/2,w/2,w/2);r.addColorStop(0,'rgba(255,255,255,1)');r.addColorStop(.3,'rgba(255,255,255,.6)');r.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=r;g.fillRect(0,0,w,w);});
@@ -118,8 +118,8 @@ async function buildWorld(){
   bus=new T.Group();scene.add(bus);body=new T.Group();bus.add(body);const bm=busG.scene;body.add(bm);
   const bb=new T.Box3().setFromObject(bm),k=6.4/bb.getSize(new T.Vector3()).x;bm.scale.setScalar(k);const bb2=new T.Box3().setFromObject(bm),c=bb2.getCenter(new T.Vector3());bm.position.set(-c.x,-bb2.min.y,-c.z);
   bm.traverse(m=>{if(!m.isMesh)return;m.castShadow=true;const mats=Array.isArray(m.material)?m.material:[m.material];for(const mt of mats){const n=mt.name||'';
-      if(/carpaint/.test(n)){mt.color.setRGB(1,0.62,0.02);mt.roughness=0.25;mt.metalness=0.1;paintMat=mt;}
-      if(/glass/.test(n)&&!/black/.test(n)){mt.transparent=true;mt.opacity=0.3;mt.depthWrite=false;mt.color.setHex(0x9fd8ff);}
+      if(/carpaint/.test(n)){mt.color.setRGB(1,0.74,0.06);mt.roughness=0.45;mt.metalness=0;mt.envMapIntensity=0.35;paintMat=mt;}else mt.envMapIntensity=Math.min(mt.envMapIntensity??1,0.5);
+      if(/glass/.test(n)&&!/black/.test(n)){mt.transparent=true;mt.opacity=0.18;mt.depthWrite=false;mt.color.setHex(0x6f9fc0);mt.envMapIntensity=0.15;mt.roughness=Math.max(mt.roughness??0,0.25);}
       if(/whitelight|orangelight2/.test(n)||/headlights/.test(m.name)){lightMats.push(mt);mt.emissive=new T.Color(0xfff1b0);mt.emissiveIntensity=0.25;}}});
   bm.traverse(o=>{if(/^wheel_/.test(o.name))wheels.push(o);if(/^stop_/.test(o.name))stopArm.push(o);});
   bus.updateMatrixWorld(true);
@@ -131,7 +131,7 @@ async function buildWorld(){
   const pets=[['animal-dog','dog'],['animal-chick','chick'],['animal-pig','pig'],['animal-bunny','pop'],['animal-cat','pop']];
   for(let i=0;i<5;i++){const p=place(pets[i][0],0,0,0.78,0,false);if(!p)continue;scene.remove(p);p.rotation.y=Math.PI;const g=new T.Group();g.add(p);const y=1.3;g.position.set(-2.45+i*0.95,y,sideZ+0.55);body.add(g);people.push({g,v:0,y,snd:pets[i][1],t:0});}
   /* wiper arms lying on the windshield glass */
-  for(const z of[-0.55,0.45]){const pv=new T.Group();pv.position.set(winX+0.03,hoodY+0.1,z);const arm=new T.Mesh(new T.BoxGeometry(0.025,0.62,0.035),P(0x1b1c20,{roughness:0.5}));arm.position.y=0.31;pv.add(arm);pv.rotation.x=-1.35;body.add(pv);wipers.push(pv);}
+  for(const z of[-0.55,0.45]){const pv=new T.Group();pv.position.set(winX+0.03,hoodY+0.12,z);const arm=new T.Mesh(new T.BoxGeometry(0.022,0.5,0.03),P(0x1b1c20,{roughness:0.5}));arm.position.y=0.25;pv.add(arm);pv.rotation.x=1.5;body.add(pv);wipers.push(pv);}
   window.__winX=winX;
   beamMat=new T.SpriteMaterial({map:softTex,color:0xfff1b0,transparent:true,opacity:0,depthWrite:false,blending:T.AdditiveBlending});
   const fx=bb2.max.x-c.x;for(const z of[-0.95,0.95]){const s=new T.Sprite(beamMat);s.scale.setScalar(2.2);s.position.set(fx+0.4,1.05,z);body.add(s);}
@@ -189,13 +189,15 @@ function act(part,pet){const bp=bus.position;
   else if(part==='people'){const list=pet==null?people:[people[pet]];list.forEach((p,i)=>setTimeout(()=>{p.v=1.15;p.t=0;play(p.snd,p.snd==='pop'?0.35:0.3);},i*140));}
   else if(part==='lights'){state.lights=1;state.lightsT=0.9;play('blink',0.3);burst(body.localToWorld(new T.Vector3(3.7,1.05,-0.95)),0xffe27a,8);}
 }
-function tapPart(part,wp,pet){audio();idle=0;const [m]=TUNE[tuneI];play(m,0.5);note(wp.clone().add(new T.Vector3(0,0.8,0.6)));tuneI=(tuneI+1)%TUNE.length;act(part,pet);flash(part);}
+function tapPart(part,wp,pet){audio();startSong();idle=0;act(part,pet);flash(part);}
 let verse=null;const vBtns=[...document.querySelectorAll('.vb')];
 function flash(part){for(const b of vBtns)b.classList.toggle('on',b.dataset.v===part);clearTimeout(flash.t);flash.t=setTimeout(()=>vBtns.forEach(b=>b.classList.remove('on')),400);}
-function playVerse(part){audio();idle=0;const beat=0.42;let at=0;verse={part,t:-0.15,notes:TUNE.map(([m,b],i)=>{const n={m,at,i};at+=b*beat;return n;}),end:at,i:0};for(const b of vBtns)b.classList.toggle('on',b.dataset.v===part);}
-const CHORD={0:['p_C3','p_E3','p_G3'],5:['p_C3','p_E3','p_G3'],9:['p_G2','p_B3','p_D4'],12:['p_C3','p_E3','p_G3'],15:['p_C3','p_E3','p_G3'],20:['p_C3','p_E3','p_G3'],24:['p_G2','p_B3','p_D4'],26:['p_C3','p_E3','p_G3']};
-function verseTick(dt){if(!verse)return;verse.t+=dt;while(verse.i<verse.notes.length&&verse.notes[verse.i].at<=verse.t){const n=verse.notes[verse.i++];play(n.m,0.45);if(CHORD[n.i])CHORD[n.i].forEach((c,j)=>play(c,0.22,ac?ac.currentTime+j*0.02:0));if(n.i%2===0)note(bus.position.clone().add(new T.Vector3((Math.random()-.5)*3,3.1,1)));if(ACT_ON[verse.part].has(n.i))act(verse.part);}
-  if(verse.t>verse.end+0.4){verse=null;vBtns.forEach(b=>b.classList.remove('on'));}}
+function playVerse(part){audio();startSong();idle=0;const beat=60/BPM;verse={part,t:0,next:0,n:0};for(const b of vBtns)b.classList.toggle('on',b.dataset.v===part);}
+function verseTick(dt){if(!verse)return;verse.t+=dt;const beat=60/BPM;if(verse.t>=verse.next&&verse.n<6){act(verse.part);verse.n++;verse.next+=beat*2;}
+  if(verse.n>=6&&verse.t>verse.next){verse=null;vBtns.forEach(b=>b.classList.remove('on'));}}
+/* the song: a real recording that plays on a gentle loop from the first tap; it never restarts when buttons are pressed */
+let songSrc=null,songGain=null;const BPM=158/2;
+function startSong(){if(!ac||songSrc||!BUF.song||!soundOn&&false)return;songGain=ac.createGain();songGain.gain.value=0;songGain.connect(master);songSrc=ac.createBufferSource();songSrc.buffer=BUF.song;songSrc.loop=true;songSrc.connect(songGain);songSrc.start();songGain.gain.linearRampToValueAtTime(0.55,ac.currentTime+1.5);}
 vBtns.forEach(b=>b.addEventListener('click',e=>{e.stopPropagation();playVerse(b.dataset.v);}));
 const ray=new T.Raycaster(),ptr=new T.Vector2();let W=0,H=0;
 function tapAt(x,y){audio();ptr.set(x/W*2-1,-(y/H)*2+1);ray.setFromCamera(ptr,cam);const h=ray.intersectObjects(hits,false);
@@ -210,7 +212,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden&&ac)ac.susp
 /* ================= layout: bus big in the middle, both ways ================= */
 function layout(){W=innerWidth;H=innerHeight;const pr=Math.min(devicePixelRatio||1,W*H>900000?1.5:2);R.setPixelRatio(pr);R.setSize(W,H,false);composer.setPixelRatio(pr);composer.setSize(W,H);
   ui.width=Math.round(W*pr);ui.height=Math.round(H*pr);u2.setTransform(pr,0,0,pr,0,0);cam.aspect=W/H;const port=H>W;
-  cam.fov=port?54:34;if(port){cam.position.set(5.4,2.4,-10.8);cam.lookAt(0.1,2.0,0);}else{cam.position.set(8.4,3.3,-10.2);cam.lookAt(0.4,1.55,0);}cam.updateProjectionMatrix();}
+  cam.fov=port?54:34;if(port){cam.position.set(5.2,2.3,-10.2);cam.lookAt(0.6,1.9,0);}else{cam.position.set(7.0,2.9,-8.4);cam.lookAt(0.3,1.45,0);}cam.updateProjectionMatrix();}
 addEventListener('resize',layout);
 
 /* ================= loop ================= */
@@ -226,7 +228,7 @@ function frame(now){const dt=Math.min(0.05,(now-last)/1000);last=now;clock+=dt;c
   state.squash=Math.max(0,state.squash-dt*3);const sq=Math.sin(state.squash*Math.PI)*0.06;
   body.scale.set(1+sq*0.4,1-sq*0.4,1);
   /* wipers sweep while active, park otherwise */
-  state.wipeT=Math.max(0,state.wipeT-dt);if(state.wipeT>0)state.wipe+=dt*7;const ang=state.wipeT>0?0.25+0.95*(0.5-0.5*Math.cos(state.wipe)):Math.max(0.25,wipers[0].rotation.x-dt*3);for(const w of wipers)w.rotation.x=ang;
+  state.wipeT=Math.max(0,state.wipeT-dt);if(state.wipeT>0)state.wipe+=dt*7;const ang=state.wipeT>0?1.5-1.2*(0.5-0.5*Math.cos(state.wipe)):Math.min(1.5,wipers[0].rotation.x+dt*3);for(const w of wipers)w.rotation.x=ang;
   /* stop sign arm swings out and back in */stopOpen+=(stopTarget-stopOpen)*Math.min(1,dt*5);for(const a of stopArm)a.rotation.y=(a.userData.ry??(a.userData.ry=a.rotation.y))-stopOpen*Math.PI/2;
   /* passengers hop gently in their seats (at most a hand high) and wiggle */for(const p of people){p.t+=dt;p.v-=9*dt;p.g.position.y=Math.min(p.y+0.12,p.g.position.y+p.v*dt);if(p.g.position.y<=p.y){p.g.position.y=p.y;p.v=0;}const w=p.t<0.8?Math.sin(p.t*18)*0.18*(1-p.t/0.8):0;p.g.rotation.z=w;p.g.rotation.y=RM?0:Math.sin(clock*0.7+p.y*9+p.g.position.x)*0.15;}
   /* lights: one soft blink at a time, never fast */
