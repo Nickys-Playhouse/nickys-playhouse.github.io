@@ -80,7 +80,7 @@ roadTex.wrapS=T.RepeatWrapping;roadTex.repeat.set(20,1);roadTex.anisotropy=4;
 const road=new T.Mesh(new T.PlaneGeometry(240,6.4),new T.MeshStandardMaterial({map:roadTex,roughness:0.9}));road.rotation.x=-Math.PI/2;road.position.set(0,0.01,0);road.receiveShadow=true;scene.add(road);
 const walkM=S(0xe9e4d6);for(const z of[-3.9,3.9]){const w=new T.Mesh(new T.BoxGeometry(240,0.14,1.4),walkM);w.position.set(0,0.07,z);w.receiveShadow=true;scene.add(w);}
 const movers=[],SPAN=96;const loader=new T.GLTFLoader();
-const load=url=>new Promise((ok,no)=>loader.load(url,ok,undefined,no));
+const load=url=>import('./'+url.replace('.glb','.js')).then(m=>new Promise((ok,no)=>{const bin=atob(m.default),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);loader.parse(u.buffer,'',ok,no);}));/* models are shipped as base64 modules so they load anywhere */
 const pieces={};function grab(root,key){return root.children.find(c=>c.name===key||c.name.startsWith(key.replace(/\./g,'')))||null;}
 function place(key,x,z,h,ry,mov=true){const src=pieces[key];if(!src)return null;const o=src.clone(true);o.traverse(m=>{if(m.isMesh){m.castShadow=true;m.receiveShadow=true;}});
   o.position.set(0,0,0);o.rotation.set(0,ry||0,0);o.scale.setScalar(1);const b=new T.Box3().setFromObject(o),sz=b.getSize(new T.Vector3());const k=h/sz.y;o.scale.setScalar(k);const b2=new T.Box3().setFromObject(o);o.position.set(x,-b2.min.y,z);scene.add(o);if(mov)movers.push(o);return o;}
