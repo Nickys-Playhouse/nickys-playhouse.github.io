@@ -152,8 +152,10 @@ const mf=m=>440*Math.pow(2,(m-69)/12);
 /* real recorded sounds only: xylophone and piano notes (FluidR3 soundfont, CC BY 3.0), a coach-bus horn, a motor, water drips,
    dog, chick and pig sounds and soft toy pops from Jacob's Game Assets library (Sonniss GDC bundles) */
 const NOTE={72:'x_C5',74:'x_D5',76:'x_E5',77:'x_F5',79:'x_G5',81:'x_A5',83:'x_B5',84:'x_C6',86:'x_D6',88:'x_E6',89:'x_F6',91:'x_G6',93:'x_A6'};
-let SND=null;import('./lib/sounds.js').then(m=>{SND=m.default;if(ac)decodeAll();});
-function decodeAll(){if(!SND||decodeAll.done)return;decodeAll.done=1;for(const[k,v]of Object.entries(SND)){const u=b64u(v);ac.decodeAudioData(u.buffer,b=>{BUF[k]=b;},()=>{});}}
+let SND=null;import('./lib/sounds.js').then(m=>{SND=Object.assign(SND||{},m.default);if(ac){decodeAll.done=0;decodeAll();}});
+/* the real song (White_Records on Pixabay) loads on its own so the sounds are ready first */
+let wantSong=false;import('./lib/song.js').then(m=>{SND=Object.assign(SND||{},{song:m.default});if(ac){decodeAll.done=0;decodeAll();}});
+function decodeAll(){if(!SND||decodeAll.done)return;decodeAll.done=1;for(const[k,v]of Object.entries(SND)){const u=b64u(v);if(BUF[k])continue;ac.decodeAudioData(u.buffer,b=>{BUF[k]=b;if(k==='song'&&wantSong)startSong();},()=>{});}}
 function audio(){if(!ac){try{ac=new(window.AudioContext||window.webkitAudioContext)();master=ac.createGain();master.gain.value=soundOn?0.7:0;master.connect(ac.destination);
     try{navigator.audioSession&&(navigator.audioSession.type='playback');}catch(e){}
     const s=ac.createBuffer(1,1,ac.sampleRate),src=ac.createBufferSource();src.buffer=s;src.connect(ac.destination);src.start(0);decodeAll();}catch(e){ac=null;}}
@@ -197,7 +199,7 @@ function verseTick(dt){if(!verse)return;verse.t+=dt;const beat=60/BPM;if(verse.t
   if(verse.n>=6&&verse.t>verse.next){verse=null;vBtns.forEach(b=>b.classList.remove('on'));}}
 /* the song: a real recording that plays on a gentle loop from the first tap; it never restarts when buttons are pressed */
 let songSrc=null,songGain=null;const BPM=158/2;
-function startSong(){if(!ac||songSrc||!BUF.song||!soundOn&&false)return;songGain=ac.createGain();songGain.gain.value=0;songGain.connect(master);songSrc=ac.createBufferSource();songSrc.buffer=BUF.song;songSrc.loop=true;songSrc.connect(songGain);songSrc.start();songGain.gain.linearRampToValueAtTime(0.55,ac.currentTime+1.5);}
+function startSong(){wantSong=true;if(!ac||songSrc||!BUF.song||!soundOn&&false)return;songGain=ac.createGain();songGain.gain.value=0;songGain.connect(master);songSrc=ac.createBufferSource();songSrc.buffer=BUF.song;songSrc.loop=true;songSrc.connect(songGain);songSrc.start();songGain.gain.linearRampToValueAtTime(0.55,ac.currentTime+1.5);}
 vBtns.forEach(b=>b.addEventListener('click',e=>{e.stopPropagation();playVerse(b.dataset.v);}));
 const ray=new T.Raycaster(),ptr=new T.Vector2();let W=0,H=0;
 function tapAt(x,y){audio();ptr.set(x/W*2-1,-(y/H)*2+1);ray.setFromCamera(ptr,cam);const h=ray.intersectObjects(hits,false);
