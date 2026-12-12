@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Nicky's Playhouse</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Nicky's Playhouse">
+<meta name="theme-color" content="#1b2a6b">
+<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
+<link rel="manifest" href="manifest.json">
+<style>
+@font-face{font-family:"Baloo 2";font-weight:800;font-display:swap;src:url(fonts/baloo-2-latin-800-normal.woff2) format("woff2")}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;touch-action:manipulation;-webkit-user-select:none;user-select:none}
+body{background:linear-gradient(#1b2a6b,#3b2f8f 60%,#5a3fa8);color:#fff;font-family:"Baloo 2",system-ui,sans-serif;
+  padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));
+  display:flex;flex-direction:column;align-items:center}
+#sky{position:fixed;inset:0;pointer-events:none}
+#sky i{position:absolute;width:6px;height:6px;border-radius:50%;background:#fff6c4;box-shadow:0 0 8px #fff6c4;animation:tw 4s ease-in-out infinite}
+@keyframes tw{50%{opacity:.35}}
+.moon{position:fixed;right:max(24px,env(safe-area-inset-right));top:max(18px,env(safe-area-inset-top));width:clamp(56px,10vmin,96px);aspect-ratio:1;border-radius:50%;
+  box-shadow:inset -18px -6px 0 0 #ffd54a;filter:drop-shadow(0 0 14px rgba(255,220,100,.6));pointer-events:none}
+h1{position:relative;margin:2vmin 0 3vmin;font-size:clamp(30px,7vmin,60px);line-height:1;text-shadow:0 4px 0 rgba(0,0,0,.25);letter-spacing:.5px}
+h1 b{color:#ffd84d}
+main{position:relative;flex:1;width:100%;max-width:1100px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(42vw,240px),1fr));gap:clamp(14px,3vmin,32px);align-content:center}
+a.app{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1.5vmin;text-decoration:none;color:#17324d;background:#fff;border-radius:clamp(22px,4vmin,36px);
+  padding:clamp(14px,3vmin,28px);box-shadow:0 8px 0 var(--c),0 14px 30px rgba(0,0,0,.35);border:6px solid var(--c);transition:transform .12s cubic-bezier(.23,1,.32,1);min-height:44px}
+a.app:active{transform:translateY(6px) scale(.97);box-shadow:0 2px 0 var(--c),0 6px 16px rgba(0,0,0,.35)}
+a.app:focus-visible{outline:5px solid #ffd84d;outline-offset:4px}
+.pic{width:min(100%,clamp(110px,26vmin,220px));aspect-ratio:1;border-radius:24%;display:flex;align-items:center;justify-content:center;font-size:clamp(70px,17vmin,150px);line-height:1;background:var(--bg,#eef4ff);overflow:hidden}
+.pic img{width:100%;height:100%;object-fit:cover;display:block}
+.name{font-size:clamp(22px,4.6vmin,38px);line-height:1.05;text-align:center}
+@media (prefers-reduced-motion:reduce){#sky i{animation:none}a.app{transition:none}}
+</style>
+</head>
+<body>
+<div id="sky" aria-hidden="true"></div>
+<div class="moon" aria-hidden="true"></div>
+<h1>Nicky's <b>Playhouse</b></h1>
+<main>
+  <a class="app" href="https://jacobdalimonte.github.io/Apps/red-car/" style="--c:#e23a3a" aria-label="Red Car: drive the red car">
+    <span class="pic"><img src="icons/red-car.png" alt=""></span><span class="name">Red Car</span></a>
+  <a class="app" href="https://jacobdalimonte.github.io/talker/" style="--c:#3f6bff;--bg:#e6eeff" aria-label="Talker: tap pictures to talk">
+    <span class="pic" aria-hidden="true">💬</span><span class="name">Talker</span></a>
+</main>
+<script>
+{
+  /* soft stars, placed once, twinkling slowly (never flashing) */
+  const sky=document.getElementById('sky');let h='';
+  for(let i=0;i<34;i++){const s=2+Math.random()*5;h+=`<i style="left:${(Math.random()*100).toFixed(1)}%;top:${(Math.random()*100).toFixed(1)}%;width:${s.toFixed(1)}px;height:${s.toFixed(1)}px;animation-delay:${(-Math.random()*4).toFixed(2)}s"></i>`;}
+  sky.innerHTML=h;
+  /* a gentle chime on tap, then open the app */
+  let ac;const chime=f=>{try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume();const t=ac.currentTime+0.01;
+    for(const[m,g,d]of[[1,0.16,0.6],[2,0.05,0.35]]){const o=ac.createOscillator(),e=ac.createGain();o.type='sine';o.frequency.value=f*m;e.gain.setValueAtTime(0.0001,t);e.gain.linearRampToValueAtTime(g,t+0.015);e.gain.exponentialRampToValueAtTime(0.0001,t+d);o.connect(e);e.connect(ac.destination);o.start(t);o.stop(t+d+0.05);}}catch(_){}};
+  const notes=[784,988,1047,1175];
+  document.querySelectorAll('a.app').forEach((a,i)=>a.addEventListener('click',ev=>{ev.preventDefault();chime(notes[i%notes.length]);setTimeout(()=>{location.href=a.href;},260);}));
+}
+</script>
+</body>
+</html>
